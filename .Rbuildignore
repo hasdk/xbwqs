@@ -2,3 +2,6 @@
 ^\.Rproj\.user$
 ^LICENSE\.md$
 ^validation$
+^src/.*\.o$
+^src/.*\.so$
+^src/.*\.dll$

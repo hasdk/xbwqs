@@ -37,16 +37,12 @@
 #' Hachem Saddiki
 #'
 #' @import rstan
-#' @import Rcpp
 #' @import fastDummies
 #'
 #' @export
 hbwqs <- function(data, out, exp, cov=NULL, cohort=NULL, family, q=4, chains=1,
                  seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
                  max_treedepth=20,  adapt_delta = 0.999999){
-  # stop early if the installed rstan cannot compile Stan models
-  check_rstan_compat()
-
   # assert dataframe
   data <- as.data.frame(data)
 
@@ -70,11 +66,11 @@ hbwqs <- function(data, out, exp, cov=NULL, cohort=NULL, family, q=4, chains=1,
 
     # import STAN model based on outcome family
     if(family == 'gaussian'){
-      hbwqs_stanmod <- hbwqs_nocovmod_contY
+      hbwqs_stanmod <- "hbwqs_nocovmod_contY"
     } else if(family == 'binomial'){
-      hbwqs_stanmod <- hbwqs_nocovmod_binY
+      hbwqs_stanmod <- "hbwqs_nocovmod_binY"
     } else if(family == 'poisson'){
-      hbwqs_stanmod <- hbwqs_nocovmod_countY
+      hbwqs_stanmod <- "hbwqs_nocovmod_countY"
     } else{
       stop("Family type not recognized. Please input one of the following: 'gaussian', 'binomial', or 'poisson'. ")
     }
@@ -102,31 +98,28 @@ hbwqs <- function(data, out, exp, cov=NULL, cohort=NULL, family, q=4, chains=1,
 
     # import STAN model based on outcome family
     if(family == 'gaussian'){
-      hbwqs_stanmod <- hbwqs_covmod_contY
+      hbwqs_stanmod <- "hbwqs_covmod_contY"
     } else if(family == 'binomial'){
-      hbwqs_stanmod <- hbwqs_covmod_binY
+      hbwqs_stanmod <- "hbwqs_covmod_binY"
     } else if(family == 'poisson'){
-      hbwqs_stanmod <- hbwqs_covmod_countY
+      hbwqs_stanmod <- "hbwqs_covmod_countY"
     } else{
       stop("Family type not recognized. Please input one of the following: 'gaussian', 'binomial', or 'poisson'. ")
     }
   }
 
-  # run STAN with NUTS
+  # sample from the precompiled Stan model with NUTS
   if(verbose){print('Starting HBWQS model fitting ...')}
-  rstan_options(auto_write = TRUE)
 
-  hbwqs_fit = rstan::stan(model_name="hbwqs_model",
-                                          model_code = hbwqs_stanmod,
-                                          data = data_stan,
-                                          warmup = warmup,
-                                          iter = iter,
-                                          thin = thin,
-                                          chains = chains,
-                                          seed = seed,
-                                          algorithm = 'NUTS',
-                                          control = list(max_treedepth=max_treedepth,
-                                                         adapt_delta = adapt_delta))
+  hbwqs_fit = rstan::sampling(stanmodels[[hbwqs_stanmod]],
+                              data = data_stan,
+                              warmup = warmup,
+                              iter = iter,
+                              thin = thin,
+                              chains = chains,
+                              seed = seed,
+                              control = list(max_treedepth = max_treedepth,
+                                             adapt_delta = adapt_delta))
 
   # return error code -1 if dbwqs fit failed
   if(fit_failed(hbwqs_fit)){

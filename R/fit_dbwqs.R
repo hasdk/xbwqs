@@ -41,15 +41,11 @@
 #' Hachem Saddiki
 #'
 #' @import rstan
-#' @import Rcpp
 #'
 #' @export
 dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zeros=F, eps=1e-4,
                   seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
                   max_treedepth=20,  adapt_delta = 0.999999){
-  # stop early if the installed rstan cannot compile Stan models
-  check_rstan_compat()
-
   # assert dataframe
   data <- as.data.frame(data)
 
@@ -76,7 +72,7 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
   # set DBWQS appropriate model
   if(length(cov) == 0){
     # import stan model with no covariates
-    dbwqs_stanmod <- dbwqs_nocovmod
+    dbwqs_stanmod <- "dbwqs_nocovmod"
 
     # prepare input data list
     data_stan = list(N = nrow(data), # sample size
@@ -86,7 +82,7 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
                      X_matr = exp_q) # exposures quartile matrix
   } else{
     # import stan model with covariates
-    dbwqs_stanmod <- dbwqs_covmod
+    dbwqs_stanmod <- "dbwqs_covmod"
 
     # check for factor variables
     fact_idx <- which(sapply(data[, cov, drop = FALSE], is.factor) == TRUE)
@@ -111,21 +107,18 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
   }
 
 
-  # run STAN with NUTS
+  # sample from the precompiled Stan model with NUTS
   if(verbose){print('Starting DBWQS model fitting ...')}
-  rstan_options(auto_write = TRUE)
 
-  dbwqs_fit = rstan::stan(model_name="dbwqs_model",
-                   model_code = dbwqs_stanmod,
-                   data = data_stan,
-                   warmup = warmup,
-                   iter = iter,
-                   thin = thin,
-                   chains = chains,
-                   seed = seed,
-                   algorithm = 'NUTS',
-                   control = list(max_treedepth=max_treedepth,
-                                  adapt_delta = adapt_delta))
+  dbwqs_fit = rstan::sampling(stanmodels[[dbwqs_stanmod]],
+                              data = data_stan,
+                              warmup = warmup,
+                              iter = iter,
+                              thin = thin,
+                              chains = chains,
+                              seed = seed,
+                              control = list(max_treedepth = max_treedepth,
+                                             adapt_delta = adapt_delta))
 
   # return error code -1 if dbwqs fit failed
   if(fit_failed(dbwqs_fit)){
