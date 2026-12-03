@@ -24,7 +24,9 @@ for (f in list.files(ref_dir, pattern = "\\.rds$")) {
   sa <- a$summary[common, , drop = FALSE]; sb <- b$summary[common, , drop = FALSE]
   z <- (sb[, "mean"] - sa[, "mean"]) / sqrt(sa[, "se_mean"]^2 + sb[, "se_mean"]^2)
   sd_ratio <- sb[, "sd"] / sa[, "sd"]
-  main <- !grepl("^Dir_alpha", common)          # Dir_alpha is prior-dominated and mixes slowly
+  # Dir_alpha is prior-dominated and mixes slowly; alpha_c is an internal sampling parameter
+  # whose definition depends on the parameterization
+  main <- !grepl("^(Dir_alpha|alpha_c)", common)
   rows[[f]] <- data.frame(case = a$label, parameters = sum(main),
                           max_abs_z = round(max(abs(z[main])), 2),
                           sd_ratio_range = sprintf("%.2f-%.2f", min(sd_ratio[main]), max(sd_ratio[main])),

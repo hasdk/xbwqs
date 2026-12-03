@@ -1,10 +1,11 @@
 // Bayesian weighted quantile sum (BWQS) regression for continuous, binary and count outcomes,
 // with or without covariates.
 //
-// Parameterization: the mixture index is centered for sampling (X_c = X - column means), and the
-// intercept on the original scale is intercept = alpha_c - coef * xbar' w. For fixed coef and w
-// this is a shift of alpha_c, so the Jacobian is 1 and the prior on intercept defines the same
-// posterior as the uncentered model.
+// Parameterization: the mixture index and the covariates are centered for sampling
+// (X_c = X - column means, Z_c = Z - column means), and the intercept on the original scale is
+// intercept = alpha_c - coef * xbar' w - zbar' delta. For fixed coef, w and delta this is a shift
+// of alpha_c, so the Jacobian is 1 and the prior on intercept defines the same posterior as the
+// uncentered model.
 data {
   int<lower=1> N;                                    // number of observations
   int<lower=2> K;                                    // number of exposures in the mixture
@@ -19,11 +20,15 @@ data {
 transformed data {
   row_vector[K] xbar;                                // column means of the exposure ranks
   matrix[N, K] X_c;                                  // centered exposure ranks
+  row_vector[M] zbar;                                // column means of the covariates
+  matrix[N, M] Z_c;                                  // centered covariates
   for (k in 1:K) xbar[k] = mean(X_matr[, k]);
   X_c = X_matr - rep_matrix(xbar, N);
+  for (m in 1:M) zbar[m] = mean(Z_matr[, m]);
+  Z_c = Z_matr - rep_matrix(zbar, N);
 }
 parameters {
-  real alpha_c;                                      // intercept at the mean of the index
+  real alpha_c;                                      // intercept at the means of the index and covariates
   real coef;                                         // mixture index coefficient
   vector[M] delta;                                   // covariate coefficients
   simplex[K] w;                                      // mixture weights
@@ -31,7 +36,7 @@ parameters {
   vector<lower=0.0001>[K] Dir_alpha;                 // Dirichlet concentration of the weights
 }
 transformed parameters {
-  real intercept = alpha_c - coef * (xbar * w);      // intercept on the original scale
+  real intercept = alpha_c - coef * (xbar * w) - zbar * delta;  // intercept on the original scale
 }
 model {
   vector[N] alpha_n = alpha_c + coef * (X_c * w);
@@ -44,17 +49,17 @@ model {
   w ~ dirichlet(Dir_alpha);
   // likelihood
   if (family == 1) {
-    y_real ~ normal_id_glm(Z_matr, alpha_n, delta, sig[1]);
+    y_real ~ normal_id_glm(Z_c, alpha_n, delta, sig[1]);
   } else if (family == 2) {
-    y_int ~ bernoulli_logit_glm(Z_matr, alpha_n, delta);
+    y_int ~ bernoulli_logit_glm(Z_c, alpha_n, delta);
   } else {
-    y_int ~ poisson_log_glm(Z_matr, alpha_n, delta);
+    y_int ~ poisson_log_glm(Z_c, alpha_n, delta);
   }
 }
 generated quantities {
   vector[compute_log_lik ? N : 0] log_lik;
   if (compute_log_lik) {
-    vector[N] eta = alpha_c + coef * (X_c * w) + Z_matr * delta;
+    vector[N] eta = alpha_c + coef * (X_c * w) + Z_c * delta;
     for (n in 1:N) {
       if (family == 1) log_lik[n] = normal_lpdf(y_real[n] | eta[n], sig[1]);
       else if (family == 2) log_lik[n] = bernoulli_logit_lpmf(y_int[n] | eta[n]);
