@@ -20,6 +20,8 @@
 #' @param verbose Boolean value indicating if user wants to display additional information during fitting. Default value is \code{verbose=FALSE}.
 #' @param max_treedepth Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth=20}.
 #' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.999999}.
+#' @param log_lik Logical; if `TRUE`, the pointwise log-likelihood `log_lik` is saved for every draw, as needed for example by the `loo` package. Default `FALSE`.
+#' @param cores Number of cores used to run chains in parallel. Default `getOption("mc.cores", 1L)`.
 #'
 #' @return
 #' \code{hbwqs} returns a list containing the following elements:
@@ -42,7 +44,7 @@
 #' @export
 hbwqs <- function(data, out, exp, cov=NULL, cohort=NULL, family, q=4, chains=1,
                  seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
-                 max_treedepth=20,  adapt_delta = 0.999999){
+                 max_treedepth=20,  adapt_delta = 0.999999, log_lik = FALSE, cores = getOption("mc.cores", 1L)){
   # assert dataframe
   data <- as.data.frame(data)
 
@@ -60,7 +62,7 @@ hbwqs <- function(data, out, exp, cov=NULL, cohort=NULL, family, q=4, chains=1,
                       X_matr = exp_q,                  # scaled exposure ranks
                       Z_matr = cov_m,                  # covariates
                       cohort = cohort_info$index,      # cohort of each observation
-                      compute_log_lik = 1L),           # pointwise log-likelihood
+                      compute_log_lik = as.integer(log_lik)),           # pointwise log-likelihood
                  outcome_data(data[[out]], family))
 
   # sample from the precompiled Stan model with NUTS
@@ -73,6 +75,7 @@ hbwqs <- function(data, out, exp, cov=NULL, cohort=NULL, family, q=4, chains=1,
                               thin = thin,
                               chains = chains,
                               seed = seed,
+                              cores = cores,
                               control = list(max_treedepth = max_treedepth,
                                              adapt_delta = adapt_delta))
 

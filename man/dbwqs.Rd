@@ -20,7 +20,8 @@ dbwqs(
   thin = 1,
   verbose = F,
   max_treedepth = 20,
-  adapt_delta = 0.999999
+  adapt_delta = 0.999999,
+  cores = getOption("mc.cores", 1L)
 )
 }
 \arguments{
@@ -57,6 +58,8 @@ Default value \code{chains = 1}.}
 \item{max_treedepth}{Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth=20}.}
 
 \item{adapt_delta}{Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.999999}.}
+
+\item{cores}{Number of cores used to run chains in parallel. Default \code{getOption("mc.cores", 1L)}.}
 }
 \value{
 \code{dbwqs} returns a list containing the following elements:

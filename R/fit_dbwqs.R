@@ -21,6 +21,7 @@
 #' @param verbose Boolean value indicating if user wants to display additional information during fitting. Default value is \code{verbose=FALSE}.
 #' @param max_treedepth Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth=20}.
 #' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.999999}.
+#' @param cores Number of cores used to run chains in parallel. Default `getOption("mc.cores", 1L)`.
 #'
 #' @return
 #' \code{dbwqs} returns a list containing the following elements:
@@ -45,7 +46,7 @@
 #' @export
 dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zeros=F, eps=1e-4,
                   seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
-                  max_treedepth=20,  adapt_delta = 0.999999){
+                  max_treedepth=20,  adapt_delta = 0.999999, cores = getOption("mc.cores", 1L)){
   # assert dataframe
   data <- as.data.frame(data)
 
@@ -90,6 +91,7 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
                               thin = thin,
                               chains = chains,
                               seed = seed,
+                              cores = cores,
                               control = list(max_treedepth = max_treedepth,
                                              adapt_delta = adapt_delta))
 
