@@ -30,4 +30,5 @@ importFrom(ggplot2,
 )
 importFrom(rstan,sampling)
 importFrom(rstantools,rstan_config)
+importFrom(utils,globalVariables)
 useDynLib(xbwqs, .registration = TRUE)

@@ -12,7 +12,11 @@
 #' @importFrom rstan sampling
 #' @importFrom rstantools rstan_config
 #' @importFrom RcppParallel RcppParallelLibs
+#' @importFrom utils globalVariables
 #'
 #' @references
 #' Stan Development Team (2024). RStan: the R interface to Stan. https://mc-stan.org
 "_PACKAGE"
+
+# column names used inside ggplot2::aes() in ccomp_plot()
+utils::globalVariables(c("SampleID", "value", "Comp"))

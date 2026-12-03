@@ -1,6 +1,6 @@
 Package: xbwqs
 Title: Bayesian Weighted Quantile Sum Regression (BWQS)
-Version: 1.0
+Version: 1.1.0
 Authors@R: c(
       person("Hachem", "Saddiki",, "hachem.saddiki@gmail.com", role = c("aut", "cre")),
       person("Elena", "Colicino",, "elena.colicino@mssm.edu", role = c("aut")),
