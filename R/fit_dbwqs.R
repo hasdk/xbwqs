@@ -50,7 +50,7 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
   data <- as.data.frame(data)
 
   # quantize exposures
-  exp_q = data.frame(quantile_split(data, mix_name = exp, q=q))
+  exp_q <- quantile_split(data, mix_name = exp, q = q)
 
   # set outcome reference for multinomial logit link
   if(!is.null(ref)){
@@ -69,48 +69,21 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
   row_totals <- rowSums(out_df)
   for(o in 1:ncol(out_df)){out_df[,o] <- out_df[,o] / row_totals}
 
-  # set DBWQS appropriate model
-  if(length(cov) == 0){
-    # import stan model with no covariates
-    dbwqs_stanmod <- "dbwqs_nocovmod"
+  # covariate design matrix
+  cov_m <- covariate_matrix(data, cov)
 
-    # prepare input data list
-    data_stan = list(N = nrow(data), # sample size
-                     C = length(out), # Number of outcome categories
-                     K = length(exp), # number of exposures in the mixture
-                     Y = out_df,  # outcome matrix
-                     X_matr = exp_q) # exposures quartile matrix
-  } else{
-    # import stan model with covariates
-    dbwqs_stanmod <- "dbwqs_covmod"
-
-    # check for factor variables
-    fact_idx <- which(sapply(data[, cov, drop = FALSE], is.factor) == TRUE)
-
-    # construct new covariate data frame with binary dummy variables representing the factor variables
-    if(length(fact_idx) >0){
-      cov_df <- fastDummies::dummy_cols(data[, cov, drop = FALSE], cov[fact_idx],
-                           remove_most_frequent_dummy = TRUE,
-                           remove_selected_columns = TRUE)
-    } else{
-      cov_df <- data[, cov, drop = FALSE]
-    }
-
-    # prepare input data list
-    data_stan = list(N = nrow(data), # sample size
-                     C = length(out), # Number of outcome categories
-                     K = length(exp), # number of exposures in the mixture
-                     M = ncol(cov_df), # number of covariates
-                     Y = out_df,  # outcome matrix
-                     X_matr = exp_q, # exposures quartile matrix
-                     Z_matr = cov_df) # adj. covariates matrix
-  }
-
+  data_stan <- list(N = nrow(data),          # sample size
+                    C = length(out),         # number of outcome categories
+                    K = length(exp),         # number of exposures in the mixture
+                    M = ncol(cov_m),         # number of covariates
+                    Y = as.matrix(out_df),   # compositional outcome
+                    X_matr = exp_q,          # scaled exposure ranks
+                    Z_matr = cov_m)          # covariates
 
   # sample from the precompiled Stan model with NUTS
   if(verbose){print('Starting DBWQS model fitting ...')}
 
-  dbwqs_fit = rstan::sampling(stanmodels[[dbwqs_stanmod]],
+  dbwqs_fit = rstan::sampling(stanmodels[["dbwqs"]],
                               data = data_stan,
                               warmup = warmup,
                               iter = iter,

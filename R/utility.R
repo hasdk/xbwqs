@@ -71,3 +71,46 @@ sampler_diagnostics <- function(fit, max_treedepth){
 fit_failed <- function(fit){
   !methods::is(fit, "stanfit") || fit@mode != 0L
 }
+
+#' Covariate design matrix for the Stan models: factors become indicator variables with the most
+#' frequent level as reference, other covariates enter as they are. A matrix with zero columns
+#' when there are no covariates.
+#'
+#' @noRd
+covariate_matrix <- function(data, cov){
+  if(length(cov) == 0){
+    return(matrix(0, nrow = nrow(data), ncol = 0))
+  }
+  fact_idx <- which(sapply(data[, cov, drop = FALSE], is.factor))
+  if(length(fact_idx) > 0){
+    cov_df <- fastDummies::dummy_cols(data[, cov, drop = FALSE], cov[fact_idx],
+                                      remove_most_frequent_dummy = TRUE,
+                                      remove_selected_columns = TRUE)
+  } else{
+    cov_df <- data[, cov, drop = FALSE]
+  }
+  as.matrix(cov_df)
+}
+
+#' Outcome family code (1: gaussian, 2: binomial, 3: poisson) and outcome vectors for the Stan
+#' models, which take a continuous outcome in y_real and a binary or count outcome in y_int.
+#'
+#' @noRd
+outcome_data <- function(y, family){
+  code <- match(family, c("gaussian", "binomial", "poisson"))
+  if(length(code) != 1 || is.na(code)){
+    stop("Family type not recognized. Please input one of the following: 'gaussian', 'binomial', or 'poisson'.",
+         call. = FALSE)
+  }
+  if(code == 1){
+    return(list(family = 1L, y_real = as.numeric(y), y_int = integer(0)))
+  }
+  y <- as.numeric(y)
+  if(code == 2 && !all(y %in% c(0, 1))){
+    stop("For family = 'binomial', the outcome must be coded 0 or 1.", call. = FALSE)
+  }
+  if(code == 3 && (any(y < 0) || any(y != round(y)))){
+    stop("For family = 'poisson', the outcome must be a non-negative integer.", call. = FALSE)
+  }
+  list(family = code, y_real = numeric(0), y_int = as.integer(y))
+}

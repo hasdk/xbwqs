@@ -9,6 +9,11 @@ rows <- list()
 for (f in list.files(ref_dir, pattern = "\\.rds$")) {
   if (!file.exists(file.path(new_dir, f))) next
   a <- readRDS(file.path(ref_dir, f)); b <- readRDS(file.path(new_dir, f))
+  # since version 1.1 the residual SD of Gaussian models is an array of length one
+  for (nm in c("sig[1]", "sigma[1]")) {
+    rownames(b$summary)[rownames(b$summary) == nm] <- sub("\\[1\\]$", "", nm)
+    colnames(b$draws)[colnames(b$draws) == nm] <- sub("\\[1\\]$", "", nm)
+  }
   common <- intersect(rownames(a$summary), rownames(b$summary))
   if (exact) {
     cols <- intersect(colnames(a$draws), colnames(b$draws))

@@ -46,72 +46,27 @@ hbwqs <- function(data, out, exp, cov=NULL, cohort=NULL, family, q=4, chains=1,
   # assert dataframe
   data <- as.data.frame(data)
 
-  # quantize exposures
-  exp_q = data.frame(quantile_split(data, mix_name = exp, q=q))
+  # scaled exposure ranks, covariate design matrix and outcome
+  exp_q <- quantile_split(data, mix_name = exp, q = q)
+  cov_m <- covariate_matrix(data, cov)
 
   # map cohort identifiers to consecutive integer indices 1..J for STAN
   cohort_info <- cohort_index(data, cohort)
-  cohort <- cohort_info$index
 
-  # set DBWQS appropriate model
-  if(length(cov) == 0){
-
-    # prepare input data list
-    data_stan = list(N = nrow(data), # sample size
-                     K = length(exp), # number of exposures in the mixture
-                     J = length(unique(cohort)), # number of cohorts
-                     y = data[,out],  # outcome vector
-                     cohort = cohort, # vector of cohort indices
-                     X_matr = exp_q) # exposures quartile matrix
-
-    # import STAN model based on outcome family
-    if(family == 'gaussian'){
-      hbwqs_stanmod <- "hbwqs_nocovmod_contY"
-    } else if(family == 'binomial'){
-      hbwqs_stanmod <- "hbwqs_nocovmod_binY"
-    } else if(family == 'poisson'){
-      hbwqs_stanmod <- "hbwqs_nocovmod_countY"
-    } else{
-      stop("Family type not recognized. Please input one of the following: 'gaussian', 'binomial', or 'poisson'. ")
-    }
-  } else{
-
-    # check for factor variables
-    fact_idx <- which(sapply(data[, cov, drop = FALSE], is.factor) == TRUE)
-
-    # construct new covariate data frame with binary dummy variables representing the factor variables
-    if(length(fact_idx) >0){
-      cov_df <- fastDummies::dummy_cols(data[, cov, drop = FALSE], cov[fact_idx],
-                                        remove_most_frequent_dummy = TRUE,
-                                        remove_selected_columns = TRUE)
-    } else{cov_df <- data[, cov, drop = FALSE]}
-
-    # prepare input data list
-    data_stan = list(N = nrow(data), # sample size
-                     K = length(exp), # number of exposures in the mixture
-                     M = ncol(cov_df), # number of covariates
-                     J = length(unique(cohort)), # number of cohorts
-                     cohort = cohort, # vector of cohort indices
-                     y = data[, out],  # outcome vector
-                     X_matr = exp_q, # exposures quartile matrix
-                     Z_matr = cov_df) # adj. covariates matrix
-
-    # import STAN model based on outcome family
-    if(family == 'gaussian'){
-      hbwqs_stanmod <- "hbwqs_covmod_contY"
-    } else if(family == 'binomial'){
-      hbwqs_stanmod <- "hbwqs_covmod_binY"
-    } else if(family == 'poisson'){
-      hbwqs_stanmod <- "hbwqs_covmod_countY"
-    } else{
-      stop("Family type not recognized. Please input one of the following: 'gaussian', 'binomial', or 'poisson'. ")
-    }
-  }
+  data_stan <- c(list(N = nrow(data),                  # sample size
+                      J = length(cohort_info$labels),  # number of cohorts
+                      K = length(exp),                 # number of exposures in the mixture
+                      M = ncol(cov_m),                 # number of covariates
+                      X_matr = exp_q,                  # scaled exposure ranks
+                      Z_matr = cov_m,                  # covariates
+                      cohort = cohort_info$index,      # cohort of each observation
+                      compute_log_lik = 1L),           # pointwise log-likelihood
+                 outcome_data(data[[out]], family))
 
   # sample from the precompiled Stan model with NUTS
   if(verbose){print('Starting HBWQS model fitting ...')}
 
-  hbwqs_fit = rstan::sampling(stanmodels[[hbwqs_stanmod]],
+  hbwqs_fit = rstan::sampling(stanmodels[["hbwqs"]],
                               data = data_stan,
                               warmup = warmup,
                               iter = iter,
