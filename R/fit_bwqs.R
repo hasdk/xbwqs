@@ -17,8 +17,8 @@
 #' @param thin Integer specifying the thinning parameter in Hamiltonian Monte Carlo algorithm. Default value is \code{thin=1}.
 #' @param seed Integer value to fix the seed for reproducibility of results.
 #' @param verbose Boolean value indicating if user wants to display additional information during fitting. Default value is \code{verbose=FALSE}.
-#' @param max_treedepth Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth=20}.
-#' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.999999}.
+#' @param max_treedepth Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth = 10} (20 before version 1.1).
+#' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.95} (0.999999 before version 1.1). Increase it if the fit reports divergent transitions.
 #' @param log_lik Logical; if `TRUE`, the pointwise log-likelihood `log_lik` is saved for every draw, as needed for example by the `loo` package. Default `FALSE`.
 #' @param cores Number of cores used to run chains in parallel. Default `getOption("mc.cores", 1L)`.
 #'
@@ -39,7 +39,7 @@
 #' @export
 bwqs <- function(data, out, exp, cov=NULL, family, q=4, chains=1,
                   seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
-                  max_treedepth=20,  adapt_delta = 0.999999, log_lik = FALSE, cores = getOption("mc.cores", 1L)){
+                  max_treedepth = 10, adapt_delta = 0.95, log_lik = FALSE, cores = getOption("mc.cores", 1L)){
   # assert dataframe
   data <- as.data.frame(data)
 

@@ -19,8 +19,8 @@ dbwqs(
   iter = 2000,
   thin = 1,
   verbose = F,
-  max_treedepth = 20,
-  adapt_delta = 0.999999,
+  max_treedepth = 10,
+  adapt_delta = 0.95,
   cores = getOption("mc.cores", 1L)
 )
 }
@@ -55,9 +55,9 @@ Default value \code{chains = 1}.}
 
 \item{verbose}{Boolean value indicating if user wants to display additional information during fitting. Default value is \code{verbose=FALSE}.}
 
-\item{max_treedepth}{Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth=20}.}
+\item{max_treedepth}{Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth = 10} (20 before version 1.1).}
 
-\item{adapt_delta}{Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.999999}.}
+\item{adapt_delta}{Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.95} (0.999999 before version 1.1). Increase it if the fit reports divergent transitions.}
 
 \item{cores}{Number of cores used to run chains in parallel. Default \code{getOption("mc.cores", 1L)}.}
 }

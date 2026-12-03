@@ -4,7 +4,7 @@
 # Usage (from the package root, with the version to validate installed):
 #   Rscript validation/run_validation.R <tag> [chains] [extra arguments as name=value ...]
 # e.g. Rscript validation/run_validation.R reference-1.0
-#      Rscript validation/run_validation.R branch 2 adapt_delta=0.95 max_treedepth=10
+#      Rscript validation/run_validation.R branch 2 adapt_delta=0.95 max_treedepth=10 seed=1
 suppressPackageStartupMessages({library(xbwqs); library(rstan)})
 source("validation/datasets.R")
 
@@ -21,7 +21,8 @@ out_dir <- file.path("validation", "results", tag)
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 for (cs in validation_cases()) {
   fitter <- get(cs$fun, envir = asNamespace("xbwqs"))
-  call_args <- c(cs$args, list(chains = chains, seed = 2468), extra)
+  call_args <- c(cs$args, list(chains = chains, seed = 2468))
+  call_args[names(extra)] <- extra                 # e.g. seed, adapt_delta, max_treedepth
   call_args <- call_args[names(call_args) %in% names(formals(fitter))]
   t0 <- proc.time()[["elapsed"]]
   res <- do.call(fitter, call_args)
