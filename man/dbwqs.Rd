@@ -21,7 +21,8 @@ dbwqs(
   verbose = F,
   max_treedepth = 10,
   adapt_delta = 0.95,
-  cores = getOption("mc.cores", 1L)
+  cores = getOption("mc.cores", 1L),
+  prior = c("default", "legacy")
 )
 }
 \arguments{
@@ -60,6 +61,8 @@ Default value \code{chains = 1}.}
 \item{adapt_delta}{Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.95} (0.999999 before version 1.1). Increase it if the fit reports divergent transitions.}
 
 \item{cores}{Number of cores used to run chains in parallel. Default \code{getOption("mc.cores", 1L)}.}
+
+\item{prior}{Character, \code{"default"} or \code{"legacy"}. The default priors are weakly informative on the log-ratio scale and scaled to the exposures and covariates: with \eqn{s_x} the standard deviation of the scaled exposure ranks and \eqn{s_z} that of each covariate, the intercepts at the means of the index and the covariates are normal(0, 2.5), the mixture coefficients normal(0, \eqn{2.5 / s_x}), the covariate coefficients normal(0, \eqn{2.5 / s_z}), the precision gamma(0.01, 0.01), and the weights Dirichlet(1, ..., 1). \code{"legacy"} uses the priors of version 1.0: normal(0, 10) for the intercepts and all coefficients, gamma(0.01, 0.01) for the precision, and Dirichlet weights with gamma(2, 2) concentration parameters.}
 }
 \value{
 \code{dbwqs} returns a list containing the following elements:

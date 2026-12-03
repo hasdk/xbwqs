@@ -21,6 +21,7 @@
 #' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.95} (0.999999 before version 1.1). Increase it if the fit reports divergent transitions.
 #' @param log_lik Logical; if `TRUE`, the pointwise log-likelihood `log_lik` is saved for every draw, as needed for example by the `loo` package. Default `FALSE`.
 #' @param cores Number of cores used to run chains in parallel. Default `getOption("mc.cores", 1L)`.
+#' @param prior Character, `"default"` or `"legacy"`. The default priors are weakly informative and scaled to the data, so that results do not depend on the units of the outcome or the covariates: with \eqn{s_y} the standard deviation of a continuous outcome (1 for binary and count outcomes), \eqn{s_x} that of the scaled exposure ranks and \eqn{s_z} that of each covariate, the intercept at the means of the index and the covariates is normal with mean the outcome mean (0 for binary and count outcomes) and standard deviation \eqn{2.5 s_y}, the mixture coefficient is normal(0, \eqn{2.5 s_y / s_x}), each covariate coefficient is normal(0, \eqn{2.5 s_y / s_z}), the residual standard deviation is exponential with rate \eqn{1 / s_y}, and the weights are Dirichlet(1, ..., 1). `"legacy"` uses the priors of version 1.0: normal(0, 10) for the intercept and all coefficients on the scale of the data, inverse-gamma(0.01, 0.01) for the residual standard deviation, and Dirichlet weights with gamma(2, 2) concentration parameters.
 #'
 #' @return
 #' \code{bwqs} returns a list containing the following elements:
@@ -39,9 +40,10 @@
 #' @export
 bwqs <- function(data, out, exp, cov=NULL, family, q=4, chains=1,
                   seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
-                  max_treedepth = 10, adapt_delta = 0.95, log_lik = FALSE, cores = getOption("mc.cores", 1L)){
+                  max_treedepth = 10, adapt_delta = 0.95, log_lik = FALSE, cores = getOption("mc.cores", 1L), prior = c("default", "legacy")){
   # assert dataframe
   data <- as.data.frame(data)
+  prior <- match.arg(prior)
 
   # scaled exposure ranks, covariate design matrix and outcome
   exp_q <- quantile_split(data, mix_name = exp, q = q)
@@ -51,7 +53,8 @@ bwqs <- function(data, out, exp, cov=NULL, family, q=4, chains=1,
                       M = ncol(cov_m),        # number of covariates
                       X_matr = exp_q,         # scaled exposure ranks
                       Z_matr = cov_m,         # covariates
-                      compute_log_lik = as.integer(log_lik)),  # pointwise log-likelihood
+                      compute_log_lik = as.integer(log_lik),  # pointwise log-likelihood
+                      prior_set = as.integer(prior == "default")),  # 1: default priors, 0: version 1.0
                  outcome_data(data[[out]], family))
 
   # sample from the precompiled Stan model with NUTS

@@ -22,6 +22,7 @@
 #' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.999999}.
 #' @param log_lik Logical; if `TRUE`, the pointwise log-likelihood `log_lik` is saved for every draw, as needed for example by the `loo` package. Default `FALSE`.
 #' @param cores Number of cores used to run chains in parallel. Default `getOption("mc.cores", 1L)`.
+#' @param prior Character, `"default"` or `"legacy"`. The default priors are weakly informative and scaled to the data, as in [bwqs()]: cohort intercepts at the means of the index and the covariates are normal around a mean with a normal(outcome mean or 0, \eqn{2.5 s_y}) prior and an SD with an exponential prior of mean \eqn{s_y}; cohort slopes are normal around a mean with a normal(0, \eqn{2.5 s_y / s_x}) prior and an SD with an exponential prior of mean \eqn{s_y / s_x}; covariate coefficients are normal(0, \eqn{2.5 s_y / s_z}); the residual standard deviation is exponential with mean \eqn{s_y}; and the weights are Dirichlet(1, ..., 1). `"legacy"` uses the priors of version 1.0: normal(0, 10) for the means of the cohort intercepts and slopes, inverse-gamma(0.1, 0.1) for their standard deviations, normal(0, 50) for the covariate coefficients, inverse-gamma(0.01, 0.01) for the residual standard deviation, and Dirichlet weights with gamma(2, 2) concentration parameters.
 #'
 #' @return
 #' \code{hbwqs} returns a list containing the following elements:
@@ -44,9 +45,10 @@
 #' @export
 hbwqs <- function(data, out, exp, cov=NULL, cohort=NULL, family, q=4, chains=1,
                  seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
-                 max_treedepth=20,  adapt_delta = 0.999999, log_lik = FALSE, cores = getOption("mc.cores", 1L)){
+                 max_treedepth=20,  adapt_delta = 0.999999, log_lik = FALSE, cores = getOption("mc.cores", 1L), prior = c("default", "legacy")){
   # assert dataframe
   data <- as.data.frame(data)
+  prior <- match.arg(prior)
 
   # scaled exposure ranks, covariate design matrix and outcome
   exp_q <- quantile_split(data, mix_name = exp, q = q)
@@ -62,7 +64,8 @@ hbwqs <- function(data, out, exp, cov=NULL, cohort=NULL, family, q=4, chains=1,
                       X_matr = exp_q,                  # scaled exposure ranks
                       Z_matr = cov_m,                  # covariates
                       cohort = cohort_info$index,      # cohort of each observation
-                      compute_log_lik = as.integer(log_lik)),           # pointwise log-likelihood
+                      compute_log_lik = as.integer(log_lik),  # pointwise log-likelihood
+                      prior_set = as.integer(prior == "default")),  # 1: default priors, 0: version 1.0
                  outcome_data(data[[out]], family))
 
   # sample from the precompiled Stan model with NUTS

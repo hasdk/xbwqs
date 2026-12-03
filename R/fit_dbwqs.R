@@ -22,6 +22,7 @@
 #' @param max_treedepth Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth = 10} (20 before version 1.1).
 #' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.95} (0.999999 before version 1.1). Increase it if the fit reports divergent transitions.
 #' @param cores Number of cores used to run chains in parallel. Default `getOption("mc.cores", 1L)`.
+#' @param prior Character, `"default"` or `"legacy"`. The default priors are weakly informative on the log-ratio scale and scaled to the exposures and covariates: with \eqn{s_x} the standard deviation of the scaled exposure ranks and \eqn{s_z} that of each covariate, the intercepts at the means of the index and the covariates are normal(0, 2.5), the mixture coefficients normal(0, \eqn{2.5 / s_x}), the covariate coefficients normal(0, \eqn{2.5 / s_z}), the precision gamma(0.01, 0.01), and the weights Dirichlet(1, ..., 1). `"legacy"` uses the priors of version 1.0: normal(0, 10) for the intercepts and all coefficients, gamma(0.01, 0.01) for the precision, and Dirichlet weights with gamma(2, 2) concentration parameters.
 #'
 #' @return
 #' \code{dbwqs} returns a list containing the following elements:
@@ -46,9 +47,10 @@
 #' @export
 dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zeros=F, eps=1e-4,
                   seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
-                  max_treedepth = 10, adapt_delta = 0.95, cores = getOption("mc.cores", 1L)){
+                  max_treedepth = 10, adapt_delta = 0.95, cores = getOption("mc.cores", 1L), prior = c("default", "legacy")){
   # assert dataframe
   data <- as.data.frame(data)
+  prior <- match.arg(prior)
 
   # quantize exposures
   exp_q <- quantile_split(data, mix_name = exp, q = q)
@@ -79,7 +81,8 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
                     M = ncol(cov_m),         # number of covariates
                     Y = as.matrix(out_df),   # compositional outcome
                     X_matr = exp_q,          # scaled exposure ranks
-                    Z_matr = cov_m)          # covariates
+                    Z_matr = cov_m,          # covariates
+                    prior_set = as.integer(prior == "default"))  # 1: default priors, 0: version 1.0
 
   # sample from the precompiled Stan model with NUTS
   if(verbose){print('Starting DBWQS model fitting ...')}
