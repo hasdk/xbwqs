@@ -1,5 +1,10 @@
 // Bayesian weighted quantile sum (BWQS) regression for continuous, binary and count outcomes,
 // with or without covariates.
+//
+// Parameterization: the mixture index is centered for sampling (X_c = X - column means), and the
+// intercept on the original scale is intercept = alpha_c - coef * xbar' w. For fixed coef and w
+// this is a shift of alpha_c, so the Jacobian is 1 and the prior on intercept defines the same
+// posterior as the uncentered model.
 data {
   int<lower=1> N;                                    // number of observations
   int<lower=2> K;                                    // number of exposures in the mixture
@@ -11,16 +16,25 @@ data {
   array[family == 1 ? 0 : N] int<lower=0> y_int;     // binary or count outcome (families 2 and 3)
   int<lower=0, upper=1> compute_log_lik;             // 1: return pointwise log-likelihood
 }
+transformed data {
+  row_vector[K] xbar;                                // column means of the exposure ranks
+  matrix[N, K] X_c;                                  // centered exposure ranks
+  for (k in 1:K) xbar[k] = mean(X_matr[, k]);
+  X_c = X_matr - rep_matrix(xbar, N);
+}
 parameters {
-  real intercept;                                    // intercept
+  real alpha_c;                                      // intercept at the mean of the index
   real coef;                                         // mixture index coefficient
   vector[M] delta;                                   // covariate coefficients
   simplex[K] w;                                      // mixture weights
   array[family == 1 ? 1 : 0] real<lower=0.0001> sig; // residual standard deviation (family 1)
   vector<lower=0.0001>[K] Dir_alpha;                 // Dirichlet concentration of the weights
 }
+transformed parameters {
+  real intercept = alpha_c - coef * (xbar * w);      // intercept on the original scale
+}
 model {
-  vector[N] eta = intercept + coef * (X_matr * w) + Z_matr * delta;
+  vector[N] alpha_n = alpha_c + coef * (X_c * w);
   // priors
   if (family == 1) sig ~ inv_gamma(0.01, 0.01);
   intercept ~ normal(0, 10);
@@ -30,17 +44,17 @@ model {
   w ~ dirichlet(Dir_alpha);
   // likelihood
   if (family == 1) {
-    y_real ~ normal(eta, sig[1]);
+    y_real ~ normal_id_glm(Z_matr, alpha_n, delta, sig[1]);
   } else if (family == 2) {
-    y_int ~ bernoulli_logit(eta);
+    y_int ~ bernoulli_logit_glm(Z_matr, alpha_n, delta);
   } else {
-    y_int ~ poisson_log(eta);
+    y_int ~ poisson_log_glm(Z_matr, alpha_n, delta);
   }
 }
 generated quantities {
   vector[compute_log_lik ? N : 0] log_lik;
   if (compute_log_lik) {
-    vector[N] eta = intercept + coef * (X_matr * w) + Z_matr * delta;
+    vector[N] eta = alpha_c + coef * (X_c * w) + Z_matr * delta;
     for (n in 1:N) {
       if (family == 1) log_lik[n] = normal_lpdf(y_real[n] | eta[n], sig[1]);
       else if (family == 2) log_lik[n] = bernoulli_logit_lpmf(y_int[n] | eta[n]);

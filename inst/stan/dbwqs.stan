@@ -1,5 +1,7 @@
 // Dirichlet Bayesian weighted quantile sum (DBWQS) regression for compositional outcomes, with or
 // without covariates. Multinomial-logit link with the first outcome category as reference.
+// The mixture index and the covariate terms are computed as local variables, so only the model
+// parameters and abs_coefs are saved for each draw.
 functions {
   // Dirichlet log density with mean softmax(mu) and precision phi
   real dirichlet_logit_lpdf(vector y, vector mu, real phi) {
@@ -23,11 +25,9 @@ parameters {
   simplex[K] w;                      // mixture weights
   vector<lower=0.0001>[K] Dir_alpha; // Dirichlet concentration of the weights
 }
-transformed parameters {
+model {
   vector[N] S_bwqs = X_matr * w;
   matrix[N, C - 1] Zprod = Z_matr * delta;
-}
-model {
   // priors
   phi ~ gamma(0.01, 0.01);
   intercepts ~ normal(0, 10);
@@ -47,19 +47,21 @@ model {
 }
 // effect of a one-unit increase in the mixture index on the reference proportion
 generated quantities {
-  vector<lower=0.0001>[N] num_i;
-  vector<lower=0.0001>[N] denom_i;
-  vector<lower=0.0001>[N] ref_prop_i;
   vector<lower=0.0001>[C] abs_coefs;
-  for (n in 1:N) {
-    num_i[n] = 1.0;
-    denom_i[n] = 1.0;
-    for (c in 1:(C - 1)) {
-      num_i[n] += exp(intercepts[c] + rel_coefs[c] * S_bwqs[n] + Zprod[n, c]);
-      denom_i[n] += exp(intercepts[c] + rel_coefs[c] * (S_bwqs[n] + 1) + Zprod[n, c]);
+  {
+    vector[N] S_bwqs = X_matr * w;
+    matrix[N, C - 1] Zprod = Z_matr * delta;
+    vector[N] ref_prop_i;
+    for (n in 1:N) {
+      real num = 1.0;
+      real denom = 1.0;
+      for (c in 1:(C - 1)) {
+        num += exp(intercepts[c] + rel_coefs[c] * S_bwqs[n] + Zprod[n, c]);
+        denom += exp(intercepts[c] + rel_coefs[c] * (S_bwqs[n] + 1) + Zprod[n, c]);
+      }
+      ref_prop_i[n] = num / denom;
     }
-    ref_prop_i[n] = num_i[n] / denom_i[n];
+    abs_coefs[1] = mean(ref_prop_i);
   }
-  abs_coefs[1] = mean(ref_prop_i);
   abs_coefs[2:C] = exp(rel_coefs) * abs_coefs[1];
 }
