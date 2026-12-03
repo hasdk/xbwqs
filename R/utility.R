@@ -76,5 +76,20 @@ check_rstan_compat <- function(rstan_ver = utils::packageVersion("rstan"),
   invisible(TRUE)
 }
 
+#' Sampler diagnostics after warmup: divergent transitions and iterations that reached the
+#' maximum tree depth, summed over chains.
+#'
+#' @noRd
+sampler_diagnostics <- function(fit, max_treedepth){
+  sp <- rstan::get_sampler_params(fit, inc_warmup = FALSE)
+  list(divergent = sum(vapply(sp, function(x) sum(x[, "divergent__"]), numeric(1))),
+       max_treedepth_hits = sum(vapply(sp, function(x) sum(x[, "treedepth__"] >= max_treedepth), numeric(1))),
+       iterations = sum(vapply(sp, nrow, integer(1))))
+}
 
-
+#' TRUE if sampling failed (rstan sets the mode slot to a non-zero value).
+#'
+#' @noRd
+fit_failed <- function(fit){
+  !methods::is(fit, "stanfit") || fit@mode != 0L
+}

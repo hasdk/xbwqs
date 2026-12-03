@@ -65,6 +65,7 @@ from the posterior distribution and all values of the parameters.
 standard deviation, lower and upper values for the 80\% and 95\% credible interval, effective sample size, and Rhat. Rows are named after the cohort identifiers.
 \item \code{mixweights}: Table with the statistics of the mixture weights: mean, standard error of the mean,
 standard deviation, lower and upper values for the 80\% and 95\% credible interval, effective sample size, and Rhat.
+\item \code{diagnostics}: List with the number of divergent transitions and of iterations that reached the maximum tree depth, after warmup and summed over chains. Stan's warnings are no longer suppressed.
 \item \code{error_flag}: Flag indicating whether the fitting process was successful (0:success / -1: failed).
 }
 }

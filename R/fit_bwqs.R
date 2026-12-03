@@ -26,6 +26,7 @@
 #' - `coefs`: Table with the statistics of the regression coefficients: mean, standard deviation, lower and upper values for the 80% and 95% credible interval, effective sample size, and Rhat.
 #' - `mixweights`: Table with the statistics of the mixture weights: mean, standard error of the mean,
 #' standard deviation, lower and upper values for the 80% and 95% credible interval, effective sample size, and Rhat.
+#' - `diagnostics`: List with the number of divergent transitions and of iterations that reached the maximum tree depth, after warmup and summed over chains. Stan's warnings are no longer suppressed.
 #' - `error_flag`: Flag indicating whether the fitting process was successful (0:success / -1: failed).
 #'
 #' @author
@@ -102,7 +103,7 @@ bwqs <- function(data, out, exp, cov=NULL, family, q=4, chains=1,
   if(verbose){print('Starting BWQS model fitting ...')}
   rstan_options(auto_write = TRUE)
 
-  bwqs_fit = suppressWarnings(rstan::stan(model_name="bwqs_model",
+  bwqs_fit = rstan::stan(model_name="bwqs_model",
                                            model_code = bwqs_stanmod,
                                            data = data_stan,
                                            warmup = warmup,
@@ -112,10 +113,10 @@ bwqs <- function(data, out, exp, cov=NULL, family, q=4, chains=1,
                                            seed = seed,
                                            algorithm = 'NUTS',
                                            control = list(max_treedepth=max_treedepth,
-                                                          adapt_delta = adapt_delta)))
+                                                          adapt_delta = adapt_delta))
 
   # return error code -1 if bwqs fit failed
-  if(is.null(summary(bwqs_fit))){
+  if(fit_failed(bwqs_fit)){
     return(list(error_flag=-1))
   } else{
     if(verbose){
@@ -130,7 +131,7 @@ bwqs <- function(data, out, exp, cov=NULL, family, q=4, chains=1,
     colnames(mixweights)[4:7] <- c('CrI95_low', 'CrI95_high','CrI80_low', 'CrI80_high')
     rownames(mixweights) <- exp
 
-    return(list(bwqs_fit = bwqs_fit, coefs = coefs,
+    return(list(bwqs_fit = bwqs_fit, diagnostics = sampler_diagnostics(bwqs_fit, max_treedepth), coefs = coefs,
                 mixweights = mixweights, error_flag=0))
   }
 }

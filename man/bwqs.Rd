@@ -40,7 +40,7 @@ Default value \code{chains = 1}.}
 
 \item{seed}{Integer value to fix the seed for reproducibility of results.}
 
-\item{warmup}{Integer spcifying the number of warmup iterations in HMC algorithm. Default value is \code{warmup = 2000}.}
+\item{warmup}{Integer spcifying the number of warmup iterations in HMC algorithm. Default value is \code{warmup = 1000}.}
 
 \item{iter}{Integer specifying the number of iterations in HMC algorithm. Default value is \code{iter = 2000}. This value is chosen to make testing faster; it is recommended to use 10000 iterations in a full analysis.}
 
@@ -59,6 +59,7 @@ Default value \code{chains = 1}.}
 \item \code{coefs}: Table with the statistics of the regression coefficients: mean, standard deviation, lower and upper values for the 80\% and 95\% credible interval, effective sample size, and Rhat.
 \item \code{mixweights}: Table with the statistics of the mixture weights: mean, standard error of the mean,
 standard deviation, lower and upper values for the 80\% and 95\% credible interval, effective sample size, and Rhat.
+\item \code{diagnostics}: List with the number of divergent transitions and of iterations that reached the maximum tree depth, after warmup and summed over chains. Stan's warnings are no longer suppressed.
 \item \code{error_flag}: Flag indicating whether the fitting process was successful (0:success / -1: failed).
 }
 }

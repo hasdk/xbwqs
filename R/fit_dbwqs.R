@@ -34,6 +34,7 @@
 #' standard deviation, lower and upper values for the 80% and 95% credible interval, n_eff and Rhat.}
 #' \item{phi}{Table with the statistics of the precision parameter: mean, standard error of the mean,
 #' standard deviation, lower and upper values for the 80% and 95% credible interval, n_eff and Rhat.}
+#' \item{diagnostics}{List with the number of divergent transitions and of iterations that reached the maximum tree depth, after warmup and summed over chains. Stan's warnings are no longer suppressed.}
 #' \item{error_flag}{Flag indicating whether the fitting process was successful (0:success / -1: failed).}
 #'
 #' @author
@@ -114,7 +115,7 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
   if(verbose){print('Starting DBWQS model fitting ...')}
   rstan_options(auto_write = TRUE)
 
-  dbwqs_fit = suppressWarnings(rstan::stan(model_name="dbwqs_model",
+  dbwqs_fit = rstan::stan(model_name="dbwqs_model",
                    model_code = dbwqs_stanmod,
                    data = data_stan,
                    warmup = warmup,
@@ -124,10 +125,10 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
                    seed = seed,
                    algorithm = 'NUTS',
                    control = list(max_treedepth=max_treedepth,
-                                  adapt_delta = adapt_delta)))
+                                  adapt_delta = adapt_delta))
 
   # return error code -1 if dbwqs fit failed
-  if(is.null(summary(dbwqs_fit))){
+  if(fit_failed(dbwqs_fit)){
     return(list(error_flag=-1))
   } else{
     if(verbose){
@@ -154,7 +155,7 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
     phi <- data.frame(summary(dbwqs_fit, pars=c('phi'), probs=c(0.025,0.975,0.1,0.9))$summary)
     colnames(phi)[4:7] <- c('CrI95_low', 'CrI95_high','CrI80_low', 'CrI80_high')
 
-    return(list(dbwqs_fit = dbwqs_fit, absprop=absprop, relprop=relprop,
+    return(list(dbwqs_fit = dbwqs_fit, diagnostics = sampler_diagnostics(dbwqs_fit, max_treedepth), absprop=absprop, relprop=relprop,
                   mixweights=mixweights, phi_res=phi, error_flag=0))
   }
 }
