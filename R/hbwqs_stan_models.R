@@ -35,6 +35,7 @@ model {
   sigma_a ~ inv_gamma(0.1,0.1);
   sigma_b ~ inv_gamma(0.1,0.1);
   Dir_alpha ~ gamma(2, 2);    // each alpha inside Dir_alpha is ~ gamma(2, 2)
+  w ~ dirichlet(Dir_alpha);
   sigma ~ inv_gamma(0.01,0.01);
   delta ~ normal(0,50);
 
@@ -128,6 +129,7 @@ model {
   sigma_a ~ inv_gamma(0.1,0.1);
   sigma_b ~ inv_gamma(0.1,0.1);
   Dir_alpha ~ gamma(2, 2);    // each alpha inside Dir_alpha is ~ gamma(2, 2)
+  w ~ dirichlet(Dir_alpha);
   delta ~ normal(0,50);
 
   a ~ normal(mu_a, sigma_a);
