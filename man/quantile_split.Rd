@@ -9,13 +9,16 @@ quantile_split(data, mix_name = NULL, q = 4)
 \arguments{
 \item{data}{Data frame with at least one continuous variable.}
 
-\item{mix_name}{Character vector containing names of variable to quantize. If null, all variables in \code{data} are quantized.}
+\item{mix_name}{Character vector containing names of variable to quantize. If null, all variables in \code{data} are quantized.
+The columns of the result are in the order of \code{mix_name}.}
 
-\item{q}{Integer defining the quantile split (default = 4).}
+\item{q}{Integer defining the quantile split (default = 4). Must be in \verb{(0, 100]}.}
 }
 \value{
-Data frame with original variables replaced by their quantized version.
+Matrix with one column per quantized variable, in the order of \code{mix_name}.
 }
 \description{
-Quantize one or multiple continuous variables using ecdf.
+Each variable is replaced by its empirical distribution function multiplied by \code{q}, a
+continuous rank on \verb{(0, q]}. Tied values share the largest rank in the tie, as in
+\code{\link[stats:ecdf]{stats::ecdf()}}.
 }

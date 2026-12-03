@@ -24,24 +24,34 @@ impute_zeros <- function(df, eps=0.0001){
 
 #' Quantize one or multiple continuous variables using ecdf.
 #'
+#' Each variable is replaced by its empirical distribution function multiplied by `q`, a
+#' continuous rank on `(0, q]`. Tied values share the largest rank in the tie, as in
+#' [stats::ecdf()].
+#'
 #' @param data Data frame with at least one continuous variable.
 #' @param mix_name Character vector containing names of variable to quantize. If null, all variables in `data` are quantized.
-#' @param q Integer defining the quantile split (default = 4).
+#' The columns of the result are in the order of `mix_name`.
+#' @param q Integer defining the quantile split (default = 4). Must be in `(0, 100]`.
 #'
-#' @return Data frame with original variables replaced by their quantized version.
+#' @return Matrix with one column per quantized variable, in the order of `mix_name`.
 #' @export
 quantile_split <- function(data, mix_name = NULL, q=4){
-  if( (q>0) & (q<=100)) {
-    if(is.null(mix_name)){
-      idx <- 1:ncol(data)
-    } else{
-      data=data.frame(data)
-      idx <- which(colnames(data)%in% mix_name)
+  if(!((q > 0) && (q <= 100))){
+    stop("`q` must be in (0, 100].", call. = FALSE)
+  }
+  data <- data.frame(data, check.names = FALSE)
+  if(is.null(mix_name)){
+    idx <- seq_len(ncol(data))
+  } else{
+    idx <- match(mix_name, colnames(data))
+    if(anyNA(idx)){
+      stop("Variables not found in `data`: ", paste(mix_name[is.na(idx)], collapse = ", "), call. = FALSE)
     }
-    out <- apply(data[,idx], 2, function(i){stats::ecdf(i)(i)*q})
-    return(out)
-  } else{return(data)}
-
+  }
+  out <- vapply(idx, function(j){stats::ecdf(data[[j]])(data[[j]])*q}, numeric(nrow(data)))
+  out <- matrix(out, nrow = nrow(data))
+  colnames(out) <- colnames(data)[idx]
+  return(out)
 }
 
 #' Check that the installed rstan can compile models with the installed StanHeaders.
