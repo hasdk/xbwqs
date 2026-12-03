@@ -47,3 +47,13 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+
+# Compiled code and C++ generated from the Stan models at install (rstantools::rstan_config)
+src/*.o
+src/*.so
+src/*.dll
+src/stanExports_*
+src/RcppExports.cpp
+
+# Validation results are written locally and not tracked
+validation/results/

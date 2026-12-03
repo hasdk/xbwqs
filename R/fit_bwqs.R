@@ -17,8 +17,11 @@
 #' @param thin Integer specifying the thinning parameter in Hamiltonian Monte Carlo algorithm. Default value is \code{thin=1}.
 #' @param seed Integer value to fix the seed for reproducibility of results.
 #' @param verbose Boolean value indicating if user wants to display additional information during fitting. Default value is \code{verbose=FALSE}.
-#' @param max_treedepth Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth=20}.
-#' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.999999}.
+#' @param max_treedepth Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth = 10} (20 before version 1.1).
+#' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.95} (0.999999 before version 1.1). Increase it if the fit reports divergent transitions.
+#' @param log_lik Logical; if `TRUE`, the pointwise log-likelihood `log_lik` is saved for every draw, as needed for example by the `loo` package. Default `FALSE`.
+#' @param cores Number of cores used to run chains in parallel. Default `getOption("mc.cores", 1L)`.
+#' @param prior Character, `"default"` or `"legacy"`. The default priors are weakly informative and scaled to the data, so that results do not depend on the units of the outcome or the covariates: with \eqn{s_y} the standard deviation of a continuous outcome (1 for binary and count outcomes), \eqn{s_x} that of the scaled exposure ranks and \eqn{s_z} that of each covariate, the intercept at the means of the index and the covariates is normal with mean the outcome mean (0 for binary and count outcomes) and standard deviation \eqn{2.5 s_y}, the mixture coefficient is normal(0, \eqn{2.5 s_y / s_x}), each covariate coefficient is normal(0, \eqn{2.5 s_y / s_z}), the residual standard deviation is exponential with rate \eqn{1 / s_y}, and the weights are Dirichlet(1, ..., 1). `"legacy"` uses the priors of version 1.0: normal(0, 10) for the intercept and all coefficients on the scale of the data, inverse-gamma(0.01, 0.01) for the residual standard deviation, and Dirichlet weights with gamma(2, 2) concentration parameters.
 #'
 #' @return
 #' \code{bwqs} returns a list containing the following elements:
@@ -26,96 +29,50 @@
 #' - `coefs`: Table with the statistics of the regression coefficients: mean, standard deviation, lower and upper values for the 80% and 95% credible interval, effective sample size, and Rhat.
 #' - `mixweights`: Table with the statistics of the mixture weights: mean, standard error of the mean,
 #' standard deviation, lower and upper values for the 80% and 95% credible interval, effective sample size, and Rhat.
+#' - `diagnostics`: List with the number of divergent transitions and of iterations that reached the maximum tree depth, after warmup and summed over chains. Stan's warnings are no longer suppressed.
 #' - `error_flag`: Flag indicating whether the fitting process was successful (0:success / -1: failed).
 #'
 #' @author
 #' Hachem Saddiki
 #'
 #' @import rstan
-#' @import Rcpp
 #'
 #' @export
 bwqs <- function(data, out, exp, cov=NULL, family, q=4, chains=1,
                   seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
-                  max_treedepth=20,  adapt_delta = 0.999999){
-  # stop early if the installed rstan cannot compile Stan models
-  check_rstan_compat()
-
+                  max_treedepth = 10, adapt_delta = 0.95, log_lik = FALSE, cores = getOption("mc.cores", 1L), prior = c("default", "legacy")){
   # assert dataframe
   data <- as.data.frame(data)
+  prior <- match.arg(prior)
 
-  # quantize exposures
-  exp_q = data.frame(quantile_split(data, mix_name = exp, q=q))
+  # scaled exposure ranks, covariate design matrix and outcome
+  exp_q <- quantile_split(data, mix_name = exp, q = q)
+  cov_m <- covariate_matrix(data, cov)
+  data_stan <- c(list(N = nrow(data),         # sample size
+                      K = length(exp),        # number of exposures in the mixture
+                      M = ncol(cov_m),        # number of covariates
+                      X_matr = exp_q,         # scaled exposure ranks
+                      Z_matr = cov_m,         # covariates
+                      compute_log_lik = as.integer(log_lik),  # pointwise log-likelihood
+                      prior_set = as.integer(prior == "default")),  # 1: default priors, 0: version 1.0
+                 outcome_data(data[[out]], family))
 
-  # set DBWQS appropriate model
-  if(length(cov) == 0){
-
-    # prepare input data list
-    data_stan = list(N = nrow(data), # sample size
-                     K = length(exp), # number of exposures in the mixture
-                     y = data[,out],  # outcome vector
-                     X_matr = exp_q) # exposures quartile matrix
-
-    # import STAN model based on outcome family
-    if(family == 'gaussian'){
-      bwqs_stanmod <- bwqs_nocovmod_contY
-    } else if(family == 'binomial'){
-      bwqs_stanmod <- bwqs_nocovmod_binY
-    } else if(family == 'poisson'){
-      bwqs_stanmod <- bwqs_nocovmod_countY
-    } else{
-      stop("Family type not recognized. Please input one of the following: 'gaussian', 'binomial', or 'poisson'. ")
-    }
-  } else{
-
-    # check for factor variables
-    fact_idx <- which(sapply(data[, cov, drop = FALSE], is.factor) == TRUE)
-
-    # construct new covariate data frame with binary dummy variables representing the factor variables
-    if(length(fact_idx) >0){
-      cov_df <- fastDummies::dummy_cols(data[, cov, drop = FALSE], cov[fact_idx],
-                                        remove_most_frequent_dummy = TRUE,
-                                        remove_selected_columns = TRUE)
-    } else{cov_df <- data[, cov, drop = FALSE]}
-
-    # prepare input data list
-    data_stan = list(N = nrow(data), # sample size
-                     K = length(exp), # number of exposures in the mixture
-                     M = ncol(cov_df), # number of covariates
-                     y = data[, out],  # outcome vector
-                     X_matr = exp_q, # exposures quartile matrix
-                     Z_matr = cov_df) # adj. covariates matrix
-
-    # import STAN model based on outcome family
-    if(family == 'gaussian'){
-      bwqs_stanmod <- bwqs_covmod_contY
-    } else if(family == 'binomial'){
-      bwqs_stanmod <- bwqs_covmod_binY
-    } else if(family == 'poisson'){
-      bwqs_stanmod <- bwqs_covmod_countY
-    } else{
-      stop("Family type not recognized. Please input one of the following: 'gaussian', 'binomial', or 'poisson'. ")
-    }
-  }
-
-  # run STAN with NUTS
+  # sample from the precompiled Stan model with NUTS
   if(verbose){print('Starting BWQS model fitting ...')}
-  rstan_options(auto_write = TRUE)
 
-  bwqs_fit = suppressWarnings(rstan::stan(model_name="bwqs_model",
-                                           model_code = bwqs_stanmod,
-                                           data = data_stan,
-                                           warmup = warmup,
-                                           iter = iter,
-                                           thin = thin,
-                                           chains = chains,
-                                           seed = seed,
-                                           algorithm = 'NUTS',
-                                           control = list(max_treedepth=max_treedepth,
-                                                          adapt_delta = adapt_delta)))
+  bwqs_fit = rstan::sampling(stanmodels[["bwqs"]],
+                             data = data_stan,
+                             warmup = warmup,
+                             iter = iter,
+                             thin = thin,
+                             chains = chains,
+                             seed = seed,
+                             cores = cores,
+                             control = list(max_treedepth = max_treedepth,
+                                            adapt_delta = adapt_delta))
 
   # return error code -1 if bwqs fit failed
-  if(is.null(summary(bwqs_fit))){
+  if(fit_failed(bwqs_fit)){
     return(list(error_flag=-1))
   } else{
     if(verbose){
@@ -130,7 +87,7 @@ bwqs <- function(data, out, exp, cov=NULL, family, q=4, chains=1,
     colnames(mixweights)[4:7] <- c('CrI95_low', 'CrI95_high','CrI80_low', 'CrI80_high')
     rownames(mixweights) <- exp
 
-    return(list(bwqs_fit = bwqs_fit, coefs = coefs,
+    return(list(bwqs_fit = bwqs_fit, diagnostics = sampler_diagnostics(bwqs_fit, max_treedepth), coefs = coefs,
                 mixweights = mixweights, error_flag=0))
   }
 }

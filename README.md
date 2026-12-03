@@ -11,18 +11,27 @@ library(remotes)
 remotes::install_github('hasdk/xbwqs')
 </code>
 
+The Stan models are compiled when the package is installed, which takes a few minutes and requires a C++ toolchain (on macOS, the Xcode command line tools; on Windows, Rtools). Fitting a model does not compile anything.
+
+# Usage notes
+
+- The default priors are weakly informative and scaled to the data, so results do not depend on the units of the outcome or the covariates. `prior = "legacy"` reproduces the priors of version 1.0, which were set on the scale of the data and could shrink estimates strongly for outcomes measured in large units (for example grams).
+- When the mixture coefficient is close to 0, the weights are poorly informed by the data and their posterior stays close to the prior.
+
+- Each fitting function returns a `diagnostics` element with the number of divergent transitions and of iterations that reached the maximum tree depth. If there are divergent transitions, refit with a larger `adapt_delta`, for example `adapt_delta = 0.99`.
+- `bwqs()` and `dbwqs()` use `adapt_delta = 0.95` and `max_treedepth = 10` by default; `hbwqs()` uses `adapt_delta = 0.999999` and `max_treedepth = 20`.
+- The pointwise log-likelihood is saved only with `log_lik = TRUE` (in `bwqs()` and `hbwqs()`), for example to compare models with the `loo` package.
+- Several chains can run in parallel with `cores`, for example `chains = 4, cores = 4`.
+
 # Troubleshooting
 
 ### Stan models fail to compile (`rstan` / `StanHeaders` version mismatch)
 
-`xbwqs` requires `rstan` 2.39 or newer. At the time of writing, CRAN distributes `rstan` 2.32.7 together with `StanHeaders` 2.39. These two versions are incompatible: `StanHeaders` 2.39 requires the C++17 standard, while `rstan` 2.32.7 compiles models with C++14. With this combination, every Stan model fails to compile, and the error typically includes lines such as:
+`xbwqs` requires `rstan` 2.39 or newer. At the time of writing, CRAN distributes `rstan` 2.32.7 together with `StanHeaders` 2.39. These two versions are incompatible: `StanHeaders` 2.39 requires the C++17 standard, while `rstan` 2.32.7 compiles models with C++14. With this combination, the Stan models fail to compile when `xbwqs` is installed, and the error typically includes lines such as:
 
 <code>
 error: 'void_t' is not a member of 'std'
-Error in compileCode(f, code, language = language, verbose = verbose) :
 </code>
-
-When `xbwqs` detects this combination, `bwqs()`, `dbwqs()`, and `hbwqs()` stop with the message `Incompatible Stan installation: rstan ... cannot compile models with StanHeaders ...`.
 
 To check which versions you have installed:
 <code>

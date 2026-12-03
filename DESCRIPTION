@@ -1,7 +1,7 @@
 Package: xbwqs
 Title: Bayesian Weighted Quantile Sum Regression (BWQS)
-Version: 1.0
-Authors@R:  c(
+Version: 1.1.0
+Authors@R: c(
       person("Hachem", "Saddiki",, "hachem.saddiki@gmail.com", role = c("aut", "cre")),
       person("Elena", "Colicino",, "elena.colicino@mssm.edu", role = c("aut")),
       person("Nicolo", "Foppa Pedretti",, "nicolo.foppapedretti@mssm.edu", role=c('ctb'))
@@ -10,18 +10,20 @@ Description: This package implements Bayesian Weighted Quantile Sum regression f
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
 LazyData: true
 Imports:
-  Rcpp,
-  rstan (>= 2.39.0),
-  utils,
-  stats,
-  robCompositions,
-  ggplot2,
-  fastDummies,
-  reshape2,
-  LaplacesDemon
+    fastDummies,
+    ggplot2,
+    LaplacesDemon,
+    methods,
+    Rcpp (>= 0.12.0),
+    RcppParallel (>= 5.0.1),
+    reshape2,
+    robCompositions,
+    rstan (>= 2.39.0),
+    rstantools (>= 2.7.1),
+    stats,
+    utils
 Suggests:
     knitr,
     rmarkdown,
@@ -30,3 +32,15 @@ Suggests:
 Config/testthat/edition: 3
 VignetteBuilder: knitr
 Additional_repositories: https://stan-dev.r-universe.dev
+Biarch: true
+Depends: 
+    R (>= 3.4.0)
+LinkingTo: 
+    BH (>= 1.66.0),
+    Rcpp (>= 0.12.0),
+    RcppEigen (>= 0.3.3.3.0),
+    RcppParallel (>= 5.0.1),
+    rstan (>= 2.39.0),
+    StanHeaders (>= 2.18.0)
+SystemRequirements: GNU make
+Config/roxygen2/version: 8.1.2

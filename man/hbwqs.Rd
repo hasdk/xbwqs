@@ -19,7 +19,10 @@ hbwqs(
   thin = 1,
   verbose = F,
   max_treedepth = 20,
-  adapt_delta = 0.999999
+  adapt_delta = 0.999999,
+  log_lik = FALSE,
+  cores = getOption("mc.cores", 1L),
+  prior = c("default", "legacy")
 )
 }
 \arguments{
@@ -54,6 +57,12 @@ Default value \code{chains = 1}.}
 \item{max_treedepth}{Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth=20}.}
 
 \item{adapt_delta}{Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.999999}.}
+
+\item{log_lik}{Logical; if \code{TRUE}, the pointwise log-likelihood \code{log_lik} is saved for every draw, as needed for example by the \code{loo} package. Default \code{FALSE}.}
+
+\item{cores}{Number of cores used to run chains in parallel. Default \code{getOption("mc.cores", 1L)}.}
+
+\item{prior}{Character, \code{"default"} or \code{"legacy"}. The default priors are weakly informative and scaled to the data, as in \code{\link[=bwqs]{bwqs()}}: cohort intercepts at the means of the index and the covariates are normal around a mean with a normal(outcome mean or 0, \eqn{2.5 s_y}) prior and an SD with an exponential prior of mean \eqn{s_y}; cohort slopes are normal around a mean with a normal(0, \eqn{2.5 s_y / s_x}) prior and an SD with an exponential prior of mean \eqn{s_y / s_x}; covariate coefficients are normal(0, \eqn{2.5 s_y / s_z}); the residual standard deviation is exponential with mean \eqn{s_y}; and the weights are Dirichlet(1, ..., 1). \code{"legacy"} uses the priors of version 1.0: normal(0, 10) for the means of the cohort intercepts and slopes, inverse-gamma(0.1, 0.1) for their standard deviations, normal(0, 50) for the covariate coefficients, inverse-gamma(0.01, 0.01) for the residual standard deviation, and Dirichlet weights with gamma(2, 2) concentration parameters.}
 }
 \value{
 \code{hbwqs} returns a list containing the following elements:
@@ -65,6 +74,7 @@ from the posterior distribution and all values of the parameters.
 standard deviation, lower and upper values for the 80\% and 95\% credible interval, effective sample size, and Rhat. Rows are named after the cohort identifiers.
 \item \code{mixweights}: Table with the statistics of the mixture weights: mean, standard error of the mean,
 standard deviation, lower and upper values for the 80\% and 95\% credible interval, effective sample size, and Rhat.
+\item \code{diagnostics}: List with the number of divergent transitions and of iterations that reached the maximum tree depth, after warmup and summed over chains. Stan's warnings are no longer suppressed.
 \item \code{error_flag}: Flag indicating whether the fitting process was successful (0:success / -1: failed).
 }
 }

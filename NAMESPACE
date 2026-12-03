@@ -13,14 +13,22 @@ import(LaplacesDemon)
 import(Rcpp)
 import(fastDummies)
 import(ggplot2)
+import(methods)
 import(reshape2)
 import(robCompositions)
 import(rstan)
-importFrom(ggplot2,aes)
-importFrom(ggplot2,geom_col)
-importFrom(ggplot2,ggplot)
-importFrom(ggplot2,ggtitle)
-importFrom(ggplot2,theme)
-importFrom(ggplot2,theme_bw)
-importFrom(ggplot2,xlab)
-importFrom(ggplot2,ylab)
+importFrom(RcppParallel,RcppParallelLibs)
+importFrom(ggplot2,
+  aes,
+  geom_col,
+  ggplot,
+  ggtitle,
+  theme,
+  theme_bw,
+  xlab,
+  ylab
+)
+importFrom(rstan,sampling)
+importFrom(rstantools,rstan_config)
+importFrom(utils,globalVariables)
+useDynLib(xbwqs, .registration = TRUE)

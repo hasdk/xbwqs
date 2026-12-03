@@ -19,8 +19,10 @@
 #' @param eps Numeric value defining a small threshold below which the outcome proportion will be rounded to zero. Default value is \code{eps=0.0001}. This parameter is only used when \code{impute_zeros=TRUE}.
 #' @param seed Integer value to fix the seed for reproducibility of results.
 #' @param verbose Boolean value indicating if user wants to display additional information during fitting. Default value is \code{verbose=FALSE}.
-#' @param max_treedepth Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth=20}.
-#' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.999999}.
+#' @param max_treedepth Integer specifying maximum tree depth for HMC algorithm. Default value is \code{max_treedepth = 10} (20 before version 1.1).
+#' @param adapt_delta Numeric value specifying the target average acceptance probability for HMC algorithm. Default value is \code{adapt_delta = 0.95} (0.999999 before version 1.1). Increase it if the fit reports divergent transitions.
+#' @param cores Number of cores used to run chains in parallel. Default `getOption("mc.cores", 1L)`.
+#' @param prior Character, `"default"` or `"legacy"`. The default priors are weakly informative on the log-ratio scale and scaled to the exposures and covariates: with \eqn{s_x} the standard deviation of the scaled exposure ranks and \eqn{s_z} that of each covariate, the intercepts at the means of the index and the covariates are normal(0, 2.5), the mixture coefficients normal(0, \eqn{2.5 / s_x}), the covariate coefficients normal(0, \eqn{2.5 / s_z}), the precision gamma(0.01, 0.01), and the weights Dirichlet(1, ..., 1). `"legacy"` uses the priors of version 1.0: normal(0, 10) for the intercepts and all coefficients, gamma(0.01, 0.01) for the precision, and Dirichlet weights with gamma(2, 2) concentration parameters.
 #'
 #' @return
 #' \code{dbwqs} returns a list containing the following elements:
@@ -34,26 +36,24 @@
 #' standard deviation, lower and upper values for the 80% and 95% credible interval, n_eff and Rhat.}
 #' \item{phi}{Table with the statistics of the precision parameter: mean, standard error of the mean,
 #' standard deviation, lower and upper values for the 80% and 95% credible interval, n_eff and Rhat.}
+#' \item{diagnostics}{List with the number of divergent transitions and of iterations that reached the maximum tree depth, after warmup and summed over chains. Stan's warnings are no longer suppressed.}
 #' \item{error_flag}{Flag indicating whether the fitting process was successful (0:success / -1: failed).}
 #'
 #' @author
 #' Hachem Saddiki
 #'
 #' @import rstan
-#' @import Rcpp
 #'
 #' @export
 dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zeros=F, eps=1e-4,
                   seed=99221, warmup=1000, iter=2000, thin=1, verbose=F,
-                  max_treedepth=20,  adapt_delta = 0.999999){
-  # stop early if the installed rstan cannot compile Stan models
-  check_rstan_compat()
-
+                  max_treedepth = 10, adapt_delta = 0.95, cores = getOption("mc.cores", 1L), prior = c("default", "legacy")){
   # assert dataframe
   data <- as.data.frame(data)
+  prior <- match.arg(prior)
 
   # quantize exposures
-  exp_q = data.frame(quantile_split(data, mix_name = exp, q=q))
+  exp_q <- quantile_split(data, mix_name = exp, q = q)
 
   # set outcome reference for multinomial logit link
   if(!is.null(ref)){
@@ -72,62 +72,34 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
   row_totals <- rowSums(out_df)
   for(o in 1:ncol(out_df)){out_df[,o] <- out_df[,o] / row_totals}
 
-  # set DBWQS appropriate model
-  if(length(cov) == 0){
-    # import stan model with no covariates
-    dbwqs_stanmod <- dbwqs_nocovmod
+  # covariate design matrix
+  cov_m <- covariate_matrix(data, cov)
 
-    # prepare input data list
-    data_stan = list(N = nrow(data), # sample size
-                     C = length(out), # Number of outcome categories
-                     K = length(exp), # number of exposures in the mixture
-                     Y = out_df,  # outcome matrix
-                     X_matr = exp_q) # exposures quartile matrix
-  } else{
-    # import stan model with covariates
-    dbwqs_stanmod <- dbwqs_covmod
+  data_stan <- list(N = nrow(data),          # sample size
+                    C = length(out),         # number of outcome categories
+                    K = length(exp),         # number of exposures in the mixture
+                    M = ncol(cov_m),         # number of covariates
+                    Y = as.matrix(out_df),   # compositional outcome
+                    X_matr = exp_q,          # scaled exposure ranks
+                    Z_matr = cov_m,          # covariates
+                    prior_set = as.integer(prior == "default"))  # 1: default priors, 0: version 1.0
 
-    # check for factor variables
-    fact_idx <- which(sapply(data[, cov, drop = FALSE], is.factor) == TRUE)
-
-    # construct new covariate data frame with binary dummy variables representing the factor variables
-    if(length(fact_idx) >0){
-      cov_df <- fastDummies::dummy_cols(data[, cov, drop = FALSE], cov[fact_idx],
-                           remove_most_frequent_dummy = TRUE,
-                           remove_selected_columns = TRUE)
-    } else{
-      cov_df <- data[, cov, drop = FALSE]
-    }
-
-    # prepare input data list
-    data_stan = list(N = nrow(data), # sample size
-                     C = length(out), # Number of outcome categories
-                     K = length(exp), # number of exposures in the mixture
-                     M = ncol(cov_df), # number of covariates
-                     Y = out_df,  # outcome matrix
-                     X_matr = exp_q, # exposures quartile matrix
-                     Z_matr = cov_df) # adj. covariates matrix
-  }
-
-
-  # run STAN with NUTS
+  # sample from the precompiled Stan model with NUTS
   if(verbose){print('Starting DBWQS model fitting ...')}
-  rstan_options(auto_write = TRUE)
 
-  dbwqs_fit = suppressWarnings(rstan::stan(model_name="dbwqs_model",
-                   model_code = dbwqs_stanmod,
-                   data = data_stan,
-                   warmup = warmup,
-                   iter = iter,
-                   thin = thin,
-                   chains = chains,
-                   seed = seed,
-                   algorithm = 'NUTS',
-                   control = list(max_treedepth=max_treedepth,
-                                  adapt_delta = adapt_delta)))
+  dbwqs_fit = rstan::sampling(stanmodels[["dbwqs"]],
+                              data = data_stan,
+                              warmup = warmup,
+                              iter = iter,
+                              thin = thin,
+                              chains = chains,
+                              seed = seed,
+                              cores = cores,
+                              control = list(max_treedepth = max_treedepth,
+                                             adapt_delta = adapt_delta))
 
   # return error code -1 if dbwqs fit failed
-  if(is.null(summary(dbwqs_fit))){
+  if(fit_failed(dbwqs_fit)){
     return(list(error_flag=-1))
   } else{
     if(verbose){
@@ -154,7 +126,7 @@ dbwqs <- function(data, out, exp, cov=NULL, ref=NULL, q=4, chains=1, impute_zero
     phi <- data.frame(summary(dbwqs_fit, pars=c('phi'), probs=c(0.025,0.975,0.1,0.9))$summary)
     colnames(phi)[4:7] <- c('CrI95_low', 'CrI95_high','CrI80_low', 'CrI80_high')
 
-    return(list(dbwqs_fit = dbwqs_fit, absprop=absprop, relprop=relprop,
+    return(list(dbwqs_fit = dbwqs_fit, diagnostics = sampler_diagnostics(dbwqs_fit, max_treedepth), absprop=absprop, relprop=relprop,
                   mixweights=mixweights, phi_res=phi, error_flag=0))
   }
 }
